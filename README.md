@@ -10,6 +10,12 @@ This is an experimental source project, **not a tested or released DEB**. Do not
 
 ## Build
 
+### GitHub Actions
+
+Open the repository's [Actions tab](https://github.com/ysoojin/PhoneHub-Patch/actions), select **Experimental package build**, and choose **Run workflow** if no push run has started. Once the policy and macOS build jobs both succeed, download the `PhoneHubPatch-experimental-roothide` artifact from that run. A successful build does not validate on-device behavior. No release is published automatically.
+
+### Local build
+
 Install [RootHide Theos](https://github.com/RootHide/Developer) with a compatible iOS SDK and ARM64e-capable toolchain. From a clean checkout:
 
 ```sh
