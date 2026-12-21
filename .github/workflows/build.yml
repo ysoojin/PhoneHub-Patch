@@ -1,0 +1,46 @@
+name: Experimental package build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Tweak.m'
+      - 'RoutePolicy.h'
+      - 'Makefile'
+      - 'control'
+      - 'PhoneHubPatch.plist'
+      - 'tests/**'
+      - 'HostTests.mk'
+      - '.github/workflows/build.yml'
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test portable route policy
+        run: make -f HostTests.mk test
+  package:
+    needs: policy
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools and RootHide Theos
+        run: |
+          brew install make ldid dpkg
+          git clone --recurse-submodules https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
+          echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+      - name: Build RootHide package
+        run: |
+          xcrun --sdk iphoneos --show-sdk-path
+          make clean package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1
+          ls -l packages/
+      - name: Upload experimental package
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhoneHubPatch-experimental-roothide
+          path: packages/*.deb
+          if-no-files-found: error
