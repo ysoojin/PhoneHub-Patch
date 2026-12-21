@@ -6,7 +6,7 @@ Unofficial, independently written companion tweak for **PhoneHub 1.1.4**, target
 
 Suppress only identified PhoneHub automatic receiver/speaker route requests while a single outgoing call is waiting for an answer. Allow the original behavior after connection, incoming calls, and ordinary manual speaker toggles. For ambiguous/multiple-call situations or unsupported PhoneHub builds, pass through unchanged.
 
-This is an experimental source project, **not a tested or released DEB**. Do not rely on it for important or emergency calls. If it causes any trouble, disable or remove the companion and disable Smart Loudspeaker. The original PhoneHub remains intact.
+This is an experimental companion. The first GitHub Actions package build succeeded, but the DEB has **not been tested on an iPhone or published as a stable release**. Do not rely on it for important or emergency calls. If it causes any trouble, disable or remove the companion and disable Smart Loudspeaker. The original PhoneHub remains intact.
 
 ## Build
 
@@ -36,7 +36,7 @@ Build output (if successful): `packages/`. Install only on a non-critical test d
 
 Host policy tests: `make -f HostTests.mk test`.
 
-Hardware checklist: `TESTING.md`. Full device behavior and DEB generation have not been verified here.
+Hardware checklist: `TESTING.md`. Host policy tests and the [first ARM64/ARM64e RootHide DEB build](https://github.com/ysoojin/PhoneHub-Patch/actions/runs/50739182692) passed. Download the ZIP artifact from that run. Actual device behavior remains unverified.
 
 ## 한국어
 
