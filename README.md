@@ -1,0 +1,37 @@
+# PhoneHub-Patch (experimental)
+
+Unofficial, independently written companion tweak for **PhoneHub 1.1.4**, targeting iOS 17.0 / RootHide Dopamine. It does not contain or modify PhoneHub's proprietary binary, bypass its license, or replace its settings.
+
+## Goal
+
+Suppress only identified PhoneHub automatic receiver/speaker route requests while a single outgoing call is waiting for an answer. Allow the original behavior after connection, incoming calls, and ordinary manual speaker toggles. For ambiguous/multiple-call situations or unsupported PhoneHub builds, pass through unchanged.
+
+This is an experimental source project, **not a tested or released DEB**. Do not rely on it for important or emergency calls. If it causes any trouble, disable or remove the companion and disable Smart Loudspeaker. The original PhoneHub remains intact.
+
+## Build
+
+Install [RootHide Theos](https://github.com/RootHide/Developer) with a compatible iOS SDK and ARM64e-capable toolchain. From a clean checkout:
+
+```sh
+make clean package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1
+```
+
+Build output (if successful): `packages/`. Install only on a non-critical test device with the original PhoneHub 1.1.4 installed. Remove the separately named companion package to revert. Standard CallKit provides observed call state; the private route method is guarded by runtime signature checks.
+
+## Design and limitations
+
+- Call state is observed asynchronously with `CXCallObserver`; no synchronous call-state queries are performed inside the route hook.
+- Match the supplied PhoneHub binary's Mach-O UUID and known call-site offsets on the stack before suppressing an automatic route request. Unknown builds pass through.
+- The hook does not request a new route, change proximity monitoring, replay blocked requests, or touch other PhoneHub features.
+- CallKit state delivery, unwind behavior, private methods and hook ordering must be validated on the target device. Very early requests may precede the observer update. If attribution cannot be confirmed, requests are not suppressed. The original tweak may also update internal state when a request is suppressed.
+- Temporary Home Screen freezing after hang-up is a separate issue, not fixed or claimed fixed here.
+
+## Validation
+
+Host policy tests: `make -f HostTests.mk test`.
+
+Hardware checklist: `TESTING.md`. Full device behavior and DEB generation have not been verified here.
+
+## 한국어
+
+상대방이 받기 전 발신 대기 중에만 PhoneHub의 확인된 자동 오디오 전환 요청을 제한하는 실험용 보조 트윅입니다. 통화 연결 후, 수신, 일반 수동 전환은 기존 동작을 유지하는 것이 목표입니다. 원본 PhoneHub 설치 파일은 수정하지 않습니다. 홈 화면 프리징은 별도 분석 대상입니다.
