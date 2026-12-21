@@ -8,12 +8,24 @@
 #import <stdatomic.h>
 #import <stdlib.h>
 #import <dispatch/dispatch.h>
+#import <time.h>
 #if __has_feature(ptrauth_calls)
 #import <ptrauth.h>
 #endif
 #import "RoutePolicy.h"
 
 static atomic_bool gGuard = ATOMIC_VAR_INIT(false);
+static atomic_uint_fast64_t gPostDeadline = ATOMIC_VAR_INIT(0);
+static bool gHadActive; // Observer queue only.
+static uint64_t PHNow(void) {
+    struct timespec t;
+    if (clock_gettime(CLOCK_MONOTONIC, &t) != 0) return 0;
+    return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000;
+}
+static bool PHRecentHangup(void) {
+    uint64_t now = PHNow();
+    return now && PHPostCallGuard(atomic_load_explicit(&gPostDeadline, memory_order_acquire), now);
+}
 static CXCallObserver *gObserver;
 static dispatch_queue_t gObserverQueue;
 
@@ -27,16 +39,24 @@ static void PHUpdateCallState(CXCallObserver *observer) {
     PHCallState states[16];
     if (calls.count > 16) {
         atomic_store_explicit(&gGuard, false, memory_order_release);
+        atomic_store_explicit(&gPostDeadline, 0, memory_order_release);
+        gHadActive = false;
         return;
     }
     size_t n = 0;
     for (CXCall *call in calls) {
         if (n >= 16) {
             atomic_store_explicit(&gGuard, false, memory_order_release);
+            atomic_store_explicit(&gPostDeadline, 0, memory_order_release);
+            gHadActive = false;
             return;
         }
         states[n++] = (PHCallState){ call.isOutgoing, call.hasConnected, call.hasEnded };
     }
+    uint64_t now = PHNow();
+    uint64_t post = PHNextPostCallDeadline(&gHadActive,
+        atomic_load_explicit(&gPostDeadline, memory_order_relaxed), states, n, now);
+    atomic_store_explicit(&gPostDeadline, now ? post : 0, memory_order_release);
     atomic_store_explicit(&gGuard, PHShouldGuard(states, n), memory_order_release);
 }
 
@@ -66,7 +86,8 @@ static bool PHReadUUID(const struct mach_header_64 *header, uint8_t uuid[16]) {
     return false;
 }
 
-static bool PHFromKnownPhoneHubSite(void) {
+typedef enum { PHRoute, PHProxManager, PHProxDevice } PHSite;
+static bool PHFromKnownPhoneHubSite(PHSite site) {
     void *frames[32];
     int n = backtrace(frames, 32);
     for (int i = 0; i < n; ++i) {
@@ -83,7 +104,11 @@ static bool PHFromKnownPhoneHubSite(void) {
         if (!PHReadUUID((const struct mach_header_64 *)image.dli_fbase, uuid)) continue;
         uintptr_t address = (uintptr_t)pc;
         uintptr_t base = (uintptr_t)image.dli_fbase;
-        if (address >= base && PHIsAutoRouteSite(uuid, address - base)) return true;
+        if (address >= base) {
+            uintptr_t off = address - base;
+            if (site == PHRoute ? PHIsAutoRouteSite(uuid, off)
+                : PHIsProximityEnableSite(uuid, off, site == PHProxDevice)) return true;
+        }
     }
     return false;
 }
@@ -91,13 +116,49 @@ static bool PHFromKnownPhoneHubSite(void) {
 static void (*PHOriginalPickRoute)(id, SEL, id);
 
 static void PHHookPickRoute(id self, SEL cmd, id route) {
-    if (atomic_load_explicit(&gGuard, memory_order_acquire) &&
-        PHFromKnownPhoneHubSite() &&
-        atomic_load_explicit(&gGuard, memory_order_acquire)) {
+    if ((atomic_load_explicit(&gGuard, memory_order_acquire) || PHRecentHangup()) &&
+        PHFromKnownPhoneHubSite(PHRoute) &&
+        (atomic_load_explicit(&gGuard, memory_order_acquire) || PHRecentHangup())) {
         // No replay: preserve PhoneHub's own connected-call reevaluation.
         return;
     }
     PHOriginalPickRoute(self, cmd, route);
+}
+
+static void (*PHOriginalEnableProx)(id, SEL);
+static void (*PHOriginalSetProx)(id, SEL, BOOL);
+static void PHHookEnableProx(id self, SEL cmd) {
+    if (PHRecentHangup() && PHFromKnownPhoneHubSite(PHProxManager) && PHRecentHangup()) return;
+    PHOriginalEnableProx(self, cmd);
+}
+static void PHHookSetProx(id self, SEL cmd, BOOL enabled) {
+    if (enabled && PHRecentHangup() && PHFromKnownPhoneHubSite(PHProxDevice) && PHRecentHangup()) return;
+    PHOriginalSetProx(self, cmd, enabled);
+}
+// Optional hook: unknown/missing signatures are left unchanged.
+static bool PHInstallProx(const char *className, const char *selName, bool device, IMP replacement, IMP *original) {
+    if (*original) return true;
+    Class cls = objc_getClass(className);
+    SEL sel = sel_registerName(selName);
+    Method method = cls ? class_getInstanceMethod(cls, sel) : NULL;
+    if (!method) return false;
+    char *ret = method_copyReturnType(method);
+    char *arg = device && method_getNumberOfArguments(method) == 3 ? method_copyArgumentType(method, 2) : NULL;
+    bool compatible = ret && strcmp(ret, "v") == 0 &&
+        method_getNumberOfArguments(method) == (device ? 3 : 2) &&
+        (!device || (arg && (strcmp(arg, "B") == 0 || strcmp(arg, "c") == 0)));
+    free(ret); free(arg);
+    if (!compatible) return true; // Unsupported signature; do not retry.
+    MSHookMessageEx(cls, sel, replacement, original);
+    return true;
+}
+static void PHInstallProximity(unsigned retries) {
+    bool a = PHInstallProx("SBProximitySensorManager", "_enableProx", false,
+        (IMP)PHHookEnableProx, (IMP *)&PHOriginalEnableProx);
+    bool b = PHInstallProx("UIDevice", "setProximityMonitoringEnabled:", true,
+        (IMP)PHHookSetProx, (IMP *)&PHOriginalSetProx);
+    if ((!a || !b) && retries) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC),
+        dispatch_get_main_queue(), ^{ PHInstallProximity(retries - 1); });
 }
 
 // Invoked on main queue; finite retries without loading private frameworks ourselves.
@@ -131,6 +192,6 @@ __attribute__((constructor)) static void PHStart(void) {
                 PHUpdateCallState(gObserver);
             }
         });
-        dispatch_async(dispatch_get_main_queue(), ^{ PHInstall(20); });
+        dispatch_async(dispatch_get_main_queue(), ^{ PHInstall(20); PHInstallProximity(20); });
     }
 }

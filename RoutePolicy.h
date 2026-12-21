@@ -24,6 +24,19 @@ static inline bool PHShouldGuard(const PHCallState *calls, size_t count) {
     return active == 1 && pending;
 }
 
+// Called only on the serial observer queue. Repeated ended events never extend it.
+static inline uint64_t PHNextPostCallDeadline(bool *hadActive, uint64_t prior,
+    const PHCallState *calls, size_t count, uint64_t now) {
+    bool active = false;
+    for (size_t i = 0; i < count; ++i) if (!calls[i].ended) active = true;
+    if (active) { *hadActive = true; return 0; }
+    if (*hadActive) { *hadActive = false; return now + 5000; }
+    return prior;
+}
+static inline bool PHPostCallGuard(uint64_t deadline, uint64_t now) {
+    return deadline != 0 && now < deadline;
+}
+
 static const uint8_t PHUUIDArm64[16] = {
     0xe5, 0xab, 0x24, 0xe6, 0x9f, 0x1b, 0x30, 0xb9,
     0xbc, 0x7e, 0x93, 0x7f, 0x6b, 0x78, 0x71, 0x23
@@ -45,6 +58,17 @@ static inline bool PHIsAutoRouteSite(const uint8_t uuid[16], uintptr_t offset) {
         return offset == 0xf495c || offset == 0xf4958 ||
                offset == 0x10e660 || offset == 0x10e65c;
     }
+    return false;
+}
+ // Only the periodic re-enable calls; never suppress disable/cleanup.
+static inline bool PHIsProximityEnableSite(const uint8_t uuid[16], uintptr_t offset, bool device) {
+    if (!uuid) return false;
+    if (memcmp(uuid, PHUUIDArm64e, 16) == 0)
+        return device ? (offset == 0x57340 || offset == 0x57344)
+                      : (offset == 0x572d4 || offset == 0x572d8);
+    if (memcmp(uuid, PHUUIDArm64, 16) == 0)
+        return device ? (offset == 0x10ead4 || offset == 0x10ead8)
+                      : (offset == 0x10ea68 || offset == 0x10ea6c);
     return false;
 }
 #endif
