@@ -1,0 +1,9 @@
+Package: com.ysoojin.phonehubpatch
+Name: PhoneHub Patch (Experimental)
+Version: 0.1.0
+Architecture: iphoneos-arm64e
+Description: Experimental companion for PhoneHub 1.1.4; limits identified auto-route changes before an outgoing call connects.
+Maintainer: ysoojin
+Author: ysoojin
+Section: Tweaks
+Depends: mobilesubstrate, firmware (>= 17.0), eg.anubistweaks.phonehub (= 1.1.4)
