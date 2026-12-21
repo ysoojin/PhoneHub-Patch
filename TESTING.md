@@ -1,4 +1,6 @@
-# Hardware validation (not yet performed)
+# Hardware validation
+
+The original tester reports that the outgoing-call fix works on iOS 17.0 / RootHide Dopamine, but post-call freezing remains. The other checklist scenarios have not been independently verified.
 
 Use a non-critical device with a normal test call to a consenting recipient. Never use emergency calls for testing. Keep a backup and the ability to disable the companion in the jailbreak tweak manager. Stop immediately if basic manual calls fail.
 

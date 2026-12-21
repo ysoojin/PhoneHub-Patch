@@ -1,4 +1,4 @@
-name: Experimental package build
+name: RootHide package build
 on:
   workflow_dispatch:
   push:
@@ -38,9 +38,9 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-path
           make clean package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1
           ls -l packages/
-      - name: Upload experimental package
+      - name: Upload package
         uses: actions/upload-artifact@v4
         with:
-          name: PhoneHubPatch-experimental-roothide
+          name: PhoneHubPatch-roothide
           path: packages/*.deb
           if-no-files-found: error

@@ -1,4 +1,4 @@
-# PhoneHub-Patch (experimental)
+# PhoneHub-Patch
 
 Unofficial, independently written companion tweak for **PhoneHub 1.1.4**, targeting iOS 17.0 / RootHide Dopamine. It does not contain or modify PhoneHub's proprietary binary, bypass its license, or replace its settings.
 
@@ -6,13 +6,13 @@ Unofficial, independently written companion tweak for **PhoneHub 1.1.4**, target
 
 Suppress only identified PhoneHub automatic receiver/speaker route requests while a single outgoing call is waiting for an answer. Allow the original behavior after connection, incoming calls, and ordinary manual speaker toggles. For ambiguous/multiple-call situations or unsupported PhoneHub builds, pass through unchanged.
 
-This is an experimental companion. The first GitHub Actions package build succeeded, but the DEB has **not been tested on an iPhone or published as a stable release**. Do not rely on it for important or emergency calls. If it causes any trouble, disable or remove the companion and disable Smart Loudspeaker. The original PhoneHub remains intact.
+Version 0.1.0 was reported working for the outgoing-call issue on iOS 17.0 / RootHide Dopamine. Version 0.1.1 removes the Experimental label; the route guard is unchanged. Post-call Home Screen freezing remains unresolved. Broader device validation is incomplete. Do not rely on it for important or emergency calls. If it causes any trouble, disable or remove the companion and disable Smart Loudspeaker. The original PhoneHub remains intact.
 
 ## Build
 
 ### GitHub Actions
 
-Open the repository's [Actions tab](https://github.com/ysoojin/PhoneHub-Patch/actions), select **Experimental package build**, and choose **Run workflow** if no push run has started. Once the policy and macOS build jobs both succeed, download the `PhoneHubPatch-experimental-roothide` artifact from that run. A successful build does not validate on-device behavior. No release is published automatically.
+Open the repository's [Actions tab](https://github.com/ysoojin/PhoneHub-Patch/actions), select **RootHide package build**, and choose **Run workflow** if no push run has started. Once the policy and macOS build jobs both succeed, download the `PhoneHubPatch-roothide` artifact from that run. A successful build does not validate on-device behavior. No release is published automatically.
 
 ### Local build
 
@@ -36,8 +36,8 @@ Build output (if successful): `packages/`. Install only on a non-critical test d
 
 Host policy tests: `make -f HostTests.mk test`.
 
-Hardware checklist: `TESTING.md`. Host policy tests and the [first ARM64/ARM64e RootHide DEB build](https://github.com/ysoojin/PhoneHub-Patch/actions/runs/50739182692) passed. Download the ZIP artifact from that run. Actual device behavior remains unverified.
+Hardware checklist: `TESTING.md`. Host policy tests and the [first ARM64/ARM64e RootHide DEB build](https://github.com/ysoojin/PhoneHub-Patch/actions/runs/50739182692) passed. Download the ZIP artifact from that run. The tester reported that the outgoing-call fix worked; post-call freezing remains.
 
 ## 한국어
 
-상대방이 받기 전 발신 대기 중에만 PhoneHub의 확인된 자동 오디오 전환 요청을 제한하는 실험용 보조 트윅입니다. 통화 연결 후, 수신, 일반 수동 전환은 기존 동작을 유지하는 것이 목표입니다. 원본 PhoneHub 설치 파일은 수정하지 않습니다. 홈 화면 프리징은 별도 분석 대상입니다.
+상대방이 받기 전 발신 대기 중에만 PhoneHub의 확인된 자동 오디오 전환 요청을 제한하는 보조 트윅입니다. 통화 연결 후, 수신, 일반 수동 전환은 기존 동작을 유지하는 것이 목표입니다. 원본 PhoneHub 설치 파일은 수정하지 않습니다. 홈 화면 프리징은 별도 분석 대상입니다.
